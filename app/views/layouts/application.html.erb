@@ -30,6 +30,10 @@
           return pool[Math.floor(Math.random() * pool.length)] || "<%= ApplicationHelper::DEFAULT_THEME %>";
         };
         if (mode !== "system" && mode !== "manual") {
+          if (!theme) {
+            theme = localStorage.getItem("omarchy-site-theme");
+            if (themes.includes(theme)) localStorage.setItem("registry-theme", theme);
+          }
           if (themes.includes(theme) || legacyOverride) {
             mode = "manual";
           } else if (systemAvailable) {

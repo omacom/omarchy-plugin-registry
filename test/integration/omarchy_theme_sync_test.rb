@@ -68,13 +68,15 @@ class OmarchyThemeSyncTest < ActionDispatch::IntegrationTest
   test "custom themes expose colors without pretending to be a picker preset" do
     with_theme_state("velvetnight") do |directory|
       File.open(directory.join("theme/colors.toml"), "a") do |file|
-        file.puts('selection_foreground = "#102030"', 'selection_background = "#f0f2f4"')
+        file.puts('selection_foreground = "#102030"', 'selection_background = "#f0f2f4"',
+          'icon_mark = "#cba6f7"', 'splash_accent = "#a8cd76"', 'splash_foreground = "#c0caf5"')
       end
       get omarchy_theme_path
 
-      assert_response :success
+      assert_response :ok
       assert_nil response.parsed_body.fetch("theme")
       assert_equal "velvetnight", response.parsed_body.fetch("name")
+      assert_equal COLORS, response.parsed_body.fetch("colors")
     end
   end
 

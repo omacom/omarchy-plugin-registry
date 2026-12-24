@@ -342,6 +342,27 @@ class ThemeSyncSystemTest < ApplicationSystemTestCase
     end
   end
 
+  test "a saved site theme carries over until a registry theme is chosen" do
+    visit root_path
+    page.driver.browser.execute_cdp("Emulation.setEmulatedMedia",
+      features: [ { name: "prefers-color-scheme", value: "dark" } ])
+    page.execute_script <<~JS
+      localStorage.removeItem("registry-theme-mode")
+      localStorage.removeItem("registry-theme")
+      localStorage.setItem("omarchy-site-theme", "white")
+    JS
+    visit root_path
+
+    assert_equal "white", page.evaluate_script("localStorage.getItem('registry-theme')")
+    assert_selector ".theme-toggle", text: /theme=\s*white/
+
+    set_test_theme("nord")
+    visit root_path
+    assert_selector ".theme-toggle", text: /theme=\s*nord/
+  ensure
+    page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [])
+  end
+
   test "a legacy saved theme migrates to manual mode" do
     visit root_path
     page.execute_script <<~JS

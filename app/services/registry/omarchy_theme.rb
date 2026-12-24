@@ -19,8 +19,8 @@ module Registry
       base06 base07 base08 base09 base0A base0B base0C base0D base0E base0F base10 base11 base12 base13
       base14 base15 base16 base17 bg bright_fg bright_purple brown dark_background dark_bg darker_background
       darker_bg dark_fg dark_foreground error error_text fg hyprland_active_border hyprland_inactive_border
-      info light_fg light_foreground lighter_background lighter_bg link mode muted_text orange purple
-      selection selection_background selection_foreground success theme_type warning
+      icon_mark info light_fg light_foreground lighter_background lighter_bg link mode muted_text orange purple
+      selection selection_background selection_foreground splash_accent splash_foreground success theme_type warning
     ].freeze
     INPUT_KEYS = (OUTPUT_KEYS + ANSI_NAMES).uniq.freeze
     KNOWN_KEYS = (INPUT_KEYS + IGNORED_THEME_KEYS).uniq.freeze
