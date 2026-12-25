@@ -224,4 +224,54 @@ class ReviewPipelineTest < ActionDispatch::IntegrationTest
     entry = JSON.parse(DataPlane.read("index/acme/weather.json").lines.second)
     assert_equal version.sha256, entry["sha256"]
   end
+
+  test "opacity and truncation checks quarantine files inside test paths" do
+    bin_ver = publish! TarballBuilder.build(
+      manifest: TarballBuilder.manifest(version: "1.0.1"),
+      files: {
+        "Widget.qml" => "import QtQuick\nItem {}\n",
+        "tests/helper.so" => "\x7fELF binary fixture"
+      })
+    assert bin_ver.quarantined?, "binary payload in tests/ should quarantine"
+    assert_equal "flag", bin_ver.scan_results["findings"].find { |f| f["rule"] == "binary-payload" }&.fetch("severity")
+
+    disguised = publish! TarballBuilder.build(
+      manifest: TarballBuilder.manifest(version: "1.0.2"),
+      files: {
+        "Widget.qml" => "import QtQuick\nItem {}\n",
+        "tests/fake.js" => "\x00\x01\x02\x7fELF binary bytes"
+      })
+    assert disguised.quarantined?, "binary bytes in text extension under tests/ should quarantine"
+    assert_equal "flag", disguised.scan_results["findings"].find { |f| f["rule"] == "binary-in-text-extension" }&.fetch("severity")
+
+    big = "// fixture\n" * (Registry::TarballInspector::MAX_SCAN_BYTES / 11 + 10)
+    truncated = publish! TarballBuilder.build(
+      manifest: TarballBuilder.manifest(version: "1.0.3"),
+      files: {
+        "Widget.qml" => "import QtQuick\nItem {}\n",
+        "tests/oversized.js" => big
+      })
+    assert truncated.quarantined?, "truncated file under tests/ should quarantine"
+    assert_equal "flag", truncated.scan_results["findings"].find { |f| f["rule"] == "scan-truncated" }&.fetch("severity")
+
+    blob = Base64.strict_encode64(Random.new(42).bytes(600))
+    opaque = publish! TarballBuilder.build(
+      manifest: TarballBuilder.manifest(version: "1.0.4"),
+      files: {
+        "Widget.qml" => "import QtQuick\nItem {}\n",
+        "tests/packed.js" => "const blob = \"#{blob}\";\n"
+      })
+    assert opaque.quarantined?, "high-entropy blob under tests/ should quarantine"
+    assert_equal "flag", opaque.scan_results["findings"].find { |f| f["rule"] == "obfuscation-entropy" }&.fetch("severity")
+  end
+
+  test "manifest entry points under test paths are rejected" do
+    bytes = TarballBuilder.build(
+      manifest: TarballBuilder.manifest("entryPoints" => { "barWidget" => "tests/Widget.qml" }),
+      files: { "tests/Widget.qml" => "import QtQuick\nItem {}\n" })
+    err = assert_raises(Registry::PublishVersion::PublishError) do
+      Registry::PublishVersion.new(user: @dev, publisher: @publisher, plugin_name: "weather", tarball_bytes: bytes).call
+    end
+    assert_match(/test path/, err.message)
+  end
 end

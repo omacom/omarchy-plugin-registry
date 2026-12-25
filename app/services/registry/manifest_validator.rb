@@ -140,6 +140,10 @@ module Registry
           errors << "entry point for #{key} must be a relative path inside the plugin"
           next
         end
+        if path.match?(Registry::Scanner::TEST_PATH)
+          errors << "entry point for #{key} cannot point to a test path (#{path})"
+          next
+        end
         errors << "entry point #{path} not found in tarball" unless tarball.include?(path)
 
         allowed = extension_rules[key]

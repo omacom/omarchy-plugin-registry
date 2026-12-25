@@ -67,10 +67,10 @@ module Registry
     # Test suites ship in tarballs but are not entry points: their fixtures
     # legitimately contain "evil" URLs, LAN IPs, `new Function(` module
     # loaders, and curl-pipe examples — that is what test data looks like.
-    # FLAG findings there downgrade to NOTE: recorded and visible on the
-    # admin/plugin pages, never quarantine-triggering on their own. FAIL
-    # rules are never downgraded, and the capability fingerprint + AI review
-    # still cover test files in full.
+    # Behavioral text-pattern FLAG findings there downgrade to NOTE: recorded
+    # and visible on the admin/plugin pages, never quarantine-triggering on
+    # their own. FAIL rules and opacity/structural rules (binary payloads,
+    # truncated files, high-entropy blobs) are never downgraded.
     TEST_PATH = %r{(?:\A|/)(?:tests?|spec|__tests__|testbed|fixtures?)/|(?:\A|/)test[_-][^/]*\z|[_.-]tests?\.[a-z]+\z|\.spec\.[a-z]+\z}i
 
     attr_reader :findings
@@ -98,7 +98,7 @@ module Registry
           else
             # Binary bytes hiding behind a code extension: pattern rules can't
             # see into it, so a human must.
-            findings << Finding.new("binary-in-text-extension", flag_or_note(path), path,
+            findings << Finding.new("binary-in-text-extension", :flag, path,
               "content is binary despite a #{File.extname(path)} extension")
           end
         elsif genuine_asset?(path, content)
@@ -125,7 +125,7 @@ module Registry
           scan_file(path, text.delete_prefix("\ufeff"))
         else
           # Genuinely unscannable non-asset bytes ship anyway \u2014 never unreviewed.
-          findings << Finding.new("binary-payload", flag_or_note(path), path,
+          findings << Finding.new("binary-payload", :flag, path,
             "file is not a scannable type or a recognizable asset (#{File.extname(path).presence || 'no extension'}); a human must look")
         end
       end
@@ -136,7 +136,7 @@ module Registry
       # normal case, not an anomaly.
       @tarball.truncated.each do |path|
         next if genuine_asset?(path, @tarball.contents[path])
-        findings << Finding.new("scan-truncated", flag_or_note(path), path,
+        findings << Finding.new("scan-truncated", :flag, path,
           "file exceeds the #{Registry::TarballInspector::MAX_SCAN_BYTES / 1.kilobyte}KB scan window \u2014 not fully analyzed")
       end
       scan_metadata
@@ -268,7 +268,7 @@ module Registry
       stripped = text.gsub(%r{data:(?:image|font|audio|video)/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+}i, "")
       stripped.scan(/[A-Za-z0-9+\/=_-]{400,}/).each do |blob|
         next if entropy(blob) < 4.5
-        findings << Finding.new("obfuscation-entropy", flag_or_note(path), path,
+        findings << Finding.new("obfuscation-entropy", :flag, path,
           "high-entropy blob of #{blob.length} chars (possible packed payload)")
         break
       end
